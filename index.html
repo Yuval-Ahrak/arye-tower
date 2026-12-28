@@ -23,8 +23,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .over{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;text-align:center;background:#12143ab8}
 .over[hidden]{display:none}
 .over img.l{width:min(78%,330px);max-height:30%;object-fit:contain}
-.over img.h{height:30%;animation:b .7s infinite alternate cubic-bezier(.3,0,.5,1)}
-@keyframes b{to{transform:translateY(-16px)}}
+@keyframes b{to{transform:translateY(-6px)}}
 .over h1{margin:0;font-size:40px;line-height:1.05;font-weight:900}
 .over p{margin:0;max-width:21em}
 .go{background:var(--gold);color:#2a1500!important;font-size:24px;font-weight:900;padding:12px 44px;border-radius:16px;box-shadow:0 6px 0 #b85f00}
@@ -39,7 +38,15 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #pad svg{width:38px;height:38px;fill:#fff}
 #jump{flex:1;font-size:24px;font-weight:900;background:#d9720a}
 #jump.on{background:var(--gold);color:#2a1500}
-#menu{gap:8px;padding:12px}#menu>*{flex:none}#menu img.l{max-height:24%}#menu img.h{flex:0 1 150px;height:auto;min-height:0;object-fit:contain}
+#menu{gap:8px;padding:12px}#menu>*{flex:none}#menu img.l{max-height:24%}
+#chars{flex:0 1 168px!important;display:flex;justify-content:safe center;gap:10px;min-height:96px;max-width:100%;overflow-x:auto;touch-action:pan-x;padding:3px}
+#chars button{flex:none;width:122px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 6px 6px;border-radius:16px;background:#2b339099;border:3px solid transparent;font-size:16px;touch-action:pan-x}
+#chars button[aria-pressed=true]{border-color:var(--gold);background:var(--brick)}
+#chars img{flex:1;min-height:0;max-width:100%;object-fit:contain}
+#chars [aria-pressed=true] img{animation:b .7s infinite alternate cubic-bezier(.3,0,.5,1)}
+@media(max-height:640px){#how{display:none}}
+#upd{position:absolute;z-index:3;bottom:10px;left:10px;right:10px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 8px 8px 14px;padding-inline:14px 8px;border-radius:14px;background:#fff;color:#12143a;font-weight:700}
+#upd button{background:var(--gold);color:#2a1500;border-radius:10px;padding:8px 16px;min-height:44px}
 .link{background:none;padding:8px 12px;min-height:44px;font-size:16px;text-decoration:underline;text-underline-offset:4px}
 .sub{background:var(--brick);border-radius:14px;padding:10px 24px;min-height:44px}
 [hidden]{display:none!important}
@@ -55,7 +62,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 </style></head><body>
 <div id="app"><div id="stage"><canvas id="c" aria-label="אזור המשחק"></canvas>
 <div class="top"><button id="mute" aria-label="צליל"></button><button id="pause" aria-label="השהיה"><svg viewBox="0 0 24 24"><path d="M5 3h5v18H5zM14 3h5v18h-5z"/></svg></button></div>
-<div class="over" id="menu"><img class="l" src="logo.png" alt="Ariye Tower"><img class="h" src="hero.png" alt="">
+<div class="over" id="menu"><img class="l" src="logo.png" alt="Ariye Tower"><div id="chars" role="group" aria-label="בחירת דמות"></div>
 <button class="go" id="login" hidden>כניסה עם Google</button>
 <button class="go" id="play" hidden>יאללה, לטפס</button>
 <button class="link" id="guest">לשחק בלי להתחבר</button>
@@ -67,6 +74,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 <div class="over" id="board" hidden><h1>טבלת שיאים</h1><p id="mine"></p><ol id="rows"></ol><button class="go" id="closeb">סגירה</button></div>
 <form class="over" id="nick" hidden><h1>איך לקרוא לך?</h1><p>הכינוי יופיע לכולם בטבלת השיאים. 2 עד 16 תווים.</p><input id="nickin" aria-label="כינוי" maxlength="16" autocomplete="off" enterkeyhint="done"><p class="msg" id="nmsg" role="status"></p><button class="go">שמירה</button></form>
 <div class="over" id="pz" hidden><h1>הפסקה</h1><button class="go" id="resume">להמשיך</button></div>
+<div id="upd" role="status" hidden><span>יש עדכון חדש למשחק</span><button id="reload">רענון</button></div>
 </div>
 <div id="pad"><div id="move"><span><svg viewBox="0 0 24 24"><path d="M17 3v18L4 12z"/></svg></span><span><svg viewBox="0 0 24 24"><path d="M7 3v18l13-9z"/></svg></span></div><button id="jump">קפיצה</button></div></div>
 <script>
@@ -82,7 +90,15 @@ const THEMES=[ // changes every 50 floors: wall, mortar, platform top, middle, b
  ['#22242e','#0d0e14','#fff3b0','#ffc21a','#b87800']];
 let H=600,S=null,mode='menu',best={score:0,floor:0},muted=false,parts=[],pops=[],shake=0;
 try{best=JSON.parse(localStorage.ariyeBest)||best;muted=localStorage.ariyeMute==='1'}catch(e){}
-const hero=new Image,key={l:0,r:0,j:0},touch={d:0,j:0};hero.src='hero.png';
+// ---- characters: add one by adding a row here (files sit next to this page) ----
+// voice: ordinary jumps; special: every SPECIAL_EVERY-th jump; flip:false keeps text on the shirt readable
+const files=(n,a,b)=>Array.from({length:b-a+1},(_,i)=>n+(a+i));
+const CHARS=[
+ {id:'arye',name:'אריה',img:'hero.png',flip:true,voice:files('rec',1,14),special:files('voc',1,7)},
+ {id:'gang',name:'Gang Gang',img:'hero2.png',flip:false,voice:files('gang',4,7),special:files('gang',1,3)}];
+for(const c of CHARS){c.pic=new Image;c.pic.src=c.img}
+let who=CHARS[0];try{who=CHARS.find(c=>c.id===localStorage.ariyeChar)||who}catch(e){}
+const key={l:0,r:0,j:0},touch={d:0,j:0};
 const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const theme=f=>THEMES[Math.floor(Math.max(0,f)/50)%THEMES.length];
 
@@ -90,11 +106,11 @@ const theme=f=>THEMES[Math.floor(Math.max(0,f)/50)%THEMES.length];
 let ac;
 function tone(f,f2,t,type='square',v=.06,d=0){if(muted||!ac)return;const o=ac.createOscillator(),a=ac.createGain(),n=ac.currentTime+d;o.type=type;o.frequency.setValueAtTime(f,n);o.frequency.exponentialRampToValueAtTime(f2,n+t);a.gain.setValueAtTime(v,n);a.gain.exponentialRampToValueAtTime(.0001,n+t);o.connect(a).connect(ac.destination);o.start(n);o.stop(n+t)}
 // ---- voice: a random recording on every jump, never the same twice in a row.
-// rec1..rec14.mp3 on ordinary jumps, voc1..voc7.mp3 on every SPECIAL_EVERY-th jump ----
-const RECS=14,VOCS=7,SPECIAL_EVERY=5,VOICE=[],SPECIAL=[];let jumpNo=0,recSrc,loaded=false;
-async function loadVoice(){if(loaded)return;loaded=true;loadSfx();loadMusic();
- const get=(n,to)=>fetch(n+'.mp3').then(r=>r.arrayBuffer()).then(b=>ac.decodeAudioData(b,x=>to.push(x),()=>{})).catch(()=>{});
- for(let i=1;i<=RECS;i++)get('rec'+i,VOICE);for(let i=1;i<=VOCS;i++)get('voc'+i,SPECIAL);get('levelup',LEVEL)}
+// each character has its own set, loaded when first picked ----
+const SPECIAL_EVERY=5;let jumpNo=0,recSrc,specialEnd=0,loaded=false;
+function clips(n,to){fetch(n+'.mp3').then(r=>r.arrayBuffer()).then(b=>ac.decodeAudioData(b,x=>to.push(x),()=>{})).catch(()=>{})}
+function loadVoice(){if(!who.V){const c=who;c.V=[];c.X=[];c.voice.forEach(n=>clips(n,c.V));c.special.forEach(n=>clips(n,c.X))}
+ if(loaded)return;loaded=true;loadSfx();loadMusic();clips('levelup',LEVEL)}
 // plays when the tower changes colour (every 50 floors)
 const LEVEL_VOL=.65,LEVEL=[];let lvlSrc;
 function levelUp(){if(muted||!ac||!LEVEL[0])return;const a=ac.createGain();a.gain.value=LEVEL_VOL;lvlSrc=ac.createBufferSource();lvlSrc.buffer=LEVEL[0];lvlSrc.connect(a).connect(ac.destination);lvlSrc.start();duck(LEVEL[0].duration)}
@@ -111,9 +127,10 @@ function loadMusic(){fetch('music.mp3').then(r=>r.arrayBuffer()).then(b=>ac.deco
 function musicVol(){if(mus){mus.gain.cancelScheduledValues(ac.currentTime);mus.gain.setTargetAtTime(muted?0:MUSIC_VOL,ac.currentTime,.08)}}
 function duck(t){if(mus&&!muted){const n=ac.currentTime,p=mus.gain;p.cancelScheduledValues(n);p.setTargetAtTime(MUSIC_VOL*.6,n,.03);p.setTargetAtTime(MUSIC_VOL,n+t,.12)}} // dips under the voice
 function hush(){try{recSrc&&recSrc.stop()}catch(e){}}
-function shout(){jumpNo++;const set=jumpNo%SPECIAL_EVERY==0&&SPECIAL.length?SPECIAL:VOICE;if(muted||!ac||!set.length)return;hush();
- let b;do b=set[Math.floor(Math.random()*set.length)];while(b===set.last&&set.length>1);set.last=b;
- recSrc=ac.createBufferSource();recSrc.buffer=b;recSrc.connect(ac.destination);recSrc.start();duck(b.duration)}
+function shout(){jumpNo++;if(muted||!ac||!who.V)return;const sp=jumpNo%SPECIAL_EVERY==0&&who.X.length>0,set=sp?who.X:who.V;
+ if(!set.length||(!sp&&ac.currentTime<specialEnd))return; // let a long special line finish
+ hush();let b;do b=set[Math.floor(Math.random()*set.length)];while(b===set.last&&set.length>1);set.last=b;
+ recSrc=ac.createBufferSource();recSrc.buffer=b;recSrc.connect(ac.destination);recSrc.start();specialEnd=sp?ac.currentTime+b.duration-.05:0;duck(b.duration)}
 function wake(){try{ac=ac||new (window.AudioContext||webkitAudioContext)();ac.resume();loadVoice()}catch(e){}}
 
 // ---- world ----
@@ -164,10 +181,10 @@ function plat(i){const f=S.fl[i],T=theme(i),y=Math.round(H-(i*GAP-S.cam)),x=Math
  g.fillStyle=T[4];g.fillRect(x,y,w,20);g.fillStyle=T[3];g.fillRect(x,y,w,11);g.fillStyle=T[2];g.fillRect(x,y,w,5);
  for(let k=0;k*p<w;k++){const n=Math.abs(Math.sin(i*31+k*12.9)*43758)%1,q=Math.min(p,w-k*p);g.fillStyle=T[2];g.fillRect(x+k*p,y+4,q,n*6);g.fillStyle=T[3];g.fillRect(x+k*p,y+10,q,n*7)}
  if(i%10==0&&i){g.fillStyle='#0c0d26';g.fillRect(x+w/2-21,y+8,42,22);g.fillStyle='#ffc21a';g.font='900 16px Rubik,Arial';g.textAlign='center';g.fillText(i,x+w/2,y+25)}}
-function man(){const h=88,w=h*hero.width/hero.height||48,run=S.on&&Math.abs(S.vx)>30,hop=run&&!still?Math.abs(Math.sin(S.t*17))*5:0,b=S.on&&!run?Math.sin(S.t*4)*.012:0;
+function man(){const hero=who.pic,h=88,w=h*hero.width/hero.height||48,run=S.on&&Math.abs(S.vx)>30,hop=run&&!still?Math.abs(Math.sin(S.t*17))*5:0,b=S.on&&!run?Math.sin(S.t*4)*.012:0;
  g.save();g.translate(S.x,H-(S.y-S.cam)+3-hop);
  if(S.spin){g.translate(0,-h/2);g.rotate(S.spin);g.translate(0,h/2)}else g.rotate(S.vx/MAXV*.2+(run&&!still?Math.sin(S.t*17)*.06:0));
- g.scale(S.face*(1+S.sq+b),1-S.sq-b);if(hero.complete)g.drawImage(hero,-w/2,-h,w,h);g.restore()}
+ g.scale((who.flip?S.face:1)*(1+S.sq+b),1-S.sq-b);if(hero.complete&&hero.width)g.drawImage(hero,-w/2,-h,w,h);g.restore()}
 function text(t,x,y,s,c,al='center'){g.font=`900 ${s}px Rubik,Arial`;g.textAlign=al;g.lineJoin='round';g.lineWidth=s/5;g.strokeStyle='#0c0d26';g.strokeText(t,x,y);g.fillStyle=c;g.fillText(t,x,y)}
 function draw(dt){g.save();if(shake>0){shake-=dt;if(!still)g.translate(Math.random()*6-3,Math.random()*6-3)}
  bricks();for(let i=Math.max(0,Math.floor(S.cam/GAP)-1);i<=(S.cam+H)/GAP+1&&i<S.fl.length;i++)plat(i);
@@ -214,5 +231,20 @@ function bestLine(){$('bestline').textContent=best.score?`השיא שלך: ${bes
 $('home').onclick=()=>{$('end').hidden=true;$('menu').hidden=false;mode='menu';bestLine()};
 reset();
 requestAnimationFrame(frame);
+
+// ---- character picker ----
+function drawChars(){$('chars').replaceChildren(...CHARS.map(c=>{const b=document.createElement('button'),i=document.createElement('img'),t=document.createElement('span');
+ b.setAttribute('aria-pressed',c===who);i.src=c.img;i.alt='';t.textContent=c.name;b.append(i,t);b.onclick=()=>pick(c);return b}))}
+function pick(c){who=c;hush();specialEnd=0;try{localStorage.ariyeChar=c.id}catch(e){}
+ [...$('chars').children].forEach((b,i)=>b.setAttribute('aria-pressed',CHARS[i]===c));wake()}
+drawChars();
+
+// ---- update notice: VERSION must equal version.json; run ./bump.sh before every push ----
+const VERSION=1;let newer=0;
+async function checkUpdate(){try{const v=(await(await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json()).version;
+ if(v>VERSION&&new URLSearchParams(location.search).get('v')!==String(v))newer=v}catch(e){}showUpdate()}
+function showUpdate(){$('upd').hidden=!newer||!(mode=='menu'||mode=='end')||dialog()}
+$('reload').onclick=()=>location.replace(location.pathname+'?v='+newer);
+setInterval(checkUpdate,3e5);setInterval(showUpdate,500);document.addEventListener('visibilitychange',()=>document.hidden||checkUpdate());checkUpdate();
 </script>
-<script type="module" src="online.js"></script></body></html>
+<script type="module" src="online.js?v=1"></script></body></html>
