@@ -89,10 +89,15 @@ const theme=f=>THEMES[Math.floor(Math.max(0,f)/50)%THEMES.length];
 // ---- sound ----
 let ac;
 function tone(f,f2,t,type='square',v=.06,d=0){if(muted||!ac)return;const o=ac.createOscillator(),a=ac.createGain(),n=ac.currentTime+d;o.type=type;o.frequency.setValueAtTime(f,n);o.frequency.exponentialRampToValueAtTime(f2,n+t);a.gain.setValueAtTime(v,n);a.gain.exponentialRampToValueAtTime(.0001,n+t);o.connect(a).connect(ac.destination);o.start(n);o.stop(n+t)}
-// ---- voice: a random recording (rec1..rec9.mp3) on every jump, never the same twice in a row ----
-const RECS=9,VOICE=[];let lastRec=-1,recSrc,loaded=false;
+// ---- voice: a random recording on every jump, never the same twice in a row.
+// rec1..rec9.mp3 on ordinary jumps, voc1..voc7.mp3 on every SPECIAL_EVERY-th jump ----
+const RECS=9,VOCS=7,SPECIAL_EVERY=5,VOICE=[],SPECIAL=[];let jumpNo=0,recSrc,loaded=false;
 async function loadVoice(){if(loaded)return;loaded=true;loadSfx();loadMusic();
- for(let i=1;i<=RECS;i++)fetch('rec'+i+'.mp3').then(r=>r.arrayBuffer()).then(b=>ac.decodeAudioData(b,x=>VOICE.push(x),()=>{})).catch(()=>{})}
+ const get=(n,to)=>fetch(n+'.mp3').then(r=>r.arrayBuffer()).then(b=>ac.decodeAudioData(b,x=>to.push(x),()=>{})).catch(()=>{});
+ for(let i=1;i<=RECS;i++)get('rec'+i,VOICE);for(let i=1;i<=VOCS;i++)get('voc'+i,SPECIAL);get('levelup',LEVEL)}
+// plays when the tower changes colour (every 50 floors)
+const LEVEL_VOL=.65,LEVEL=[];let lvlSrc;
+function levelUp(){if(muted||!ac||!LEVEL[0])return;const a=ac.createGain();a.gain.value=LEVEL_VOL;lvlSrc=ac.createBufferSource();lvlSrc.buffer=LEVEL[0];lvlSrc.connect(a).connect(ac.destination);lvlSrc.start();duck(LEVEL[0].duration)}
 // jump effects sit quietly under the voice: raise or lower SFX_VOL to taste
 const SFX_VOL=.24,SFX={};let sfxSrc,lastSfx=2;
 function loadSfx(){for(const i of[1,2,3])fetch('sfx'+i+'.mp3').then(r=>r.arrayBuffer()).then(b=>ac.decodeAudioData(b,x=>{SFX[i]=x},()=>{})).catch(()=>{})}
@@ -106,9 +111,9 @@ function loadMusic(){fetch('music.mp3').then(r=>r.arrayBuffer()).then(b=>ac.deco
 function musicVol(){if(mus){mus.gain.cancelScheduledValues(ac.currentTime);mus.gain.setTargetAtTime(muted?0:MUSIC_VOL,ac.currentTime,.08)}}
 function duck(t){if(mus&&!muted){const n=ac.currentTime,p=mus.gain;p.cancelScheduledValues(n);p.setTargetAtTime(MUSIC_VOL*.6,n,.03);p.setTargetAtTime(MUSIC_VOL,n+t,.12)}} // dips under the voice
 function hush(){try{recSrc&&recSrc.stop()}catch(e){}}
-function shout(){if(muted||!ac||!VOICE.length)return;hush();
- let i;do i=Math.floor(Math.random()*VOICE.length);while(i===lastRec&&VOICE.length>1);lastRec=i;
- recSrc=ac.createBufferSource();recSrc.buffer=VOICE[i];recSrc.connect(ac.destination);recSrc.start();duck(VOICE[i].duration)}
+function shout(){jumpNo++;const set=jumpNo%SPECIAL_EVERY==0&&SPECIAL.length?SPECIAL:VOICE;if(muted||!ac||!set.length)return;hush();
+ let b;do b=set[Math.floor(Math.random()*set.length)];while(b===set.last&&set.length>1);set.last=b;
+ recSrc=ac.createBufferSource();recSrc.buffer=b;recSrc.connect(ac.destination);recSrc.start();duck(b.duration)}
 function wake(){try{ac=ac||new (window.AudioContext||webkitAudioContext)();ac.resume();loadVoice()}catch(e){}}
 
 // ---- world ----
@@ -143,7 +148,7 @@ function step(dt){
 function land(i){S.y=i*GAP;S.vy=0;S.on=true;S.at=i;S.sq=.2;S.spin=0;const n=i-S.from;
  for(let k=0;k<6;k++)parts.push({x:S.x,y:S.y+3,vx:(Math.random()-.5)*170,vy:50+Math.random()*90,a:.5,c:theme(i)[2]});
  if(n>=2){S.combo+=n;S.jumps++;S.ct=COMBO_T;tone(300+S.jumps*45,360+S.jumps*45,.07)}else if(n)endCombo();
- if(i>S.top){if(Math.floor(i/50)>Math.floor(S.top/50))pop('קומה '+Math.floor(i/50)*50+'!','#fff',42);S.top=i}}
+ if(i>S.top){if(Math.floor(i/50)>Math.floor(S.top/50)){levelUp();pop('קומה '+Math.floor(i/50)*50+'!','#fff',42)}S.top=i}}
 function die(){endCombo();mode='end';tone(500,60,.8,'sawtooth',.08);const s=score(),rec=s>best.score;
  best={score:Math.max(s,best.score),floor:Math.max(S.top,best.floor)};try{localStorage.ariyeBest=JSON.stringify(best)}catch(e){}
  $('endt').textContent=rec?'שיא חדש!':'נפלת!';$('es').textContent=s;
@@ -187,7 +192,7 @@ function play(){if(!allowed||dialog())return;wake();reset();acc=0;key.l=key.r=ke
 function pause(on){if(on&&mode=='play'){mode='pause';$('pz').hidden=false}else if(!on&&mode=='pause'){wake();mode='play';$('pz').hidden=true;document.activeElement.blur()}}
 $('play').onclick=$('again').onclick=play;$('resume').onclick=()=>pause(false);$('pause').onclick=()=>pause(mode=='play');
 function mic(){$('mute').innerHTML='<svg viewBox="0 0 24 24"><path d="M3 9v6h4l6 5V4L7 9z"/>'+(muted?'<path d="m15 9 6 6m0-6-6 6" stroke="#fff" stroke-width="2.4"/>':'<path d="M16 8q4 4 0 8M18.5 5q7 7 0 14" stroke="#fff" stroke-width="2" fill="none"/>')+'</svg>'}
-$('mute').onclick=()=>{muted=!muted;musicVol();if(muted){hush();try{sfxSrc&&sfxSrc.stop()}catch(e){}}mic();$('mute').blur();try{localStorage.ariyeMute=muted?'1':'0'}catch(e){}};mic();
+$('mute').onclick=()=>{muted=!muted;musicVol();if(muted){hush();for(const x of[sfxSrc,lvlSrc])try{x&&x.stop()}catch(e){}}mic();$('mute').blur();try{localStorage.ariyeMute=muted?'1':'0'}catch(e){}};mic();
 const K={ArrowLeft:'l',KeyA:'l',ArrowRight:'r',KeyD:'r',ArrowUp:'j',KeyW:'j',Space:'j'};
 addEventListener('keydown',e=>{if(dialog()||e.target.tagName=='INPUT')return;const k=K[e.code];if(k){if(mode=='play'){key[k]=1;e.preventDefault()}else if(e.code=='Space'&&!e.repeat&&document.activeElement.tagName!='BUTTON'){e.preventDefault();mode=='pause'?pause(false):play()}}
  if(e.code=='Enter'&&mode!='play'&&document.activeElement.tagName!='BUTTON')mode=='pause'?pause(false):play();
