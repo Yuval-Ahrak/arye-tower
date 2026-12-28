@@ -95,7 +95,7 @@ try{best=JSON.parse(localStorage.ariyeBest)||best;muted=localStorage.ariyeMute==
 const files=(n,a,b)=>Array.from({length:b-a+1},(_,i)=>n+(a+i));
 const CHARS=[
  {id:'arye',name:'אריה',img:'hero.png',flip:true,voice:files('rec',1,14),special:files('voc',1,7)},
- {id:'gang',name:'Gang Gang',img:'hero2.png',flip:false,voice:files('gang',4,7),special:files('gang',1,3)}];
+ {id:'gang',name:'Gang Gang',img:'hero2.png',flip:false,voice:files('gang',1,7),special:files('voc',1,7)}];
 for(const c of CHARS){c.pic=new Image;c.pic.src=c.img}
 let who=CHARS[0];try{who=CHARS.find(c=>c.id===localStorage.ariyeChar)||who}catch(e){}
 const key={l:0,r:0,j:0},touch={d:0,j:0};
@@ -107,7 +107,7 @@ let ac;
 function tone(f,f2,t,type='square',v=.06,d=0){if(muted||!ac)return;const o=ac.createOscillator(),a=ac.createGain(),n=ac.currentTime+d;o.type=type;o.frequency.setValueAtTime(f,n);o.frequency.exponentialRampToValueAtTime(f2,n+t);a.gain.setValueAtTime(v,n);a.gain.exponentialRampToValueAtTime(.0001,n+t);o.connect(a).connect(ac.destination);o.start(n);o.stop(n+t)}
 // ---- voice: a random recording on every jump, never the same twice in a row.
 // each character has its own set, loaded when first picked ----
-const SPECIAL_EVERY=5;let jumpNo=0,recSrc,specialEnd=0,loaded=false;
+const SPECIAL_EVERY=5;let jumpNo=0,recSrc,longEnd=0,loaded=false;
 function clips(n,to){fetch(n+'.mp3').then(r=>r.arrayBuffer()).then(b=>ac.decodeAudioData(b,x=>to.push(x),()=>{})).catch(()=>{})}
 function loadVoice(){if(!who.V){const c=who;c.V=[];c.X=[];c.voice.forEach(n=>clips(n,c.V));c.special.forEach(n=>clips(n,c.X))}
  if(loaded)return;loaded=true;loadSfx();loadMusic();clips('levelup',LEVEL)}
@@ -128,9 +128,9 @@ function musicVol(){if(mus){mus.gain.cancelScheduledValues(ac.currentTime);mus.g
 function duck(t){if(mus&&!muted){const n=ac.currentTime,p=mus.gain;p.cancelScheduledValues(n);p.setTargetAtTime(MUSIC_VOL*.6,n,.03);p.setTargetAtTime(MUSIC_VOL,n+t,.12)}} // dips under the voice
 function hush(){try{recSrc&&recSrc.stop()}catch(e){}}
 function shout(){jumpNo++;if(muted||!ac||!who.V)return;const sp=jumpNo%SPECIAL_EVERY==0&&who.X.length>0,set=sp?who.X:who.V;
- if(!set.length||(!sp&&ac.currentTime<specialEnd))return; // let a long special line finish
+ if(!set.length||(!sp&&ac.currentTime<longEnd))return; // let a long line finish
  hush();let b;do b=set[Math.floor(Math.random()*set.length)];while(b===set.last&&set.length>1);set.last=b;
- recSrc=ac.createBufferSource();recSrc.buffer=b;recSrc.connect(ac.destination);recSrc.start();specialEnd=sp?ac.currentTime+b.duration-.05:0;duck(b.duration)}
+ recSrc=ac.createBufferSource();recSrc.buffer=b;recSrc.connect(ac.destination);recSrc.start();longEnd=b.duration>.9?ac.currentTime+b.duration-.05:0;duck(b.duration)}
 function wake(){try{ac=ac||new (window.AudioContext||webkitAudioContext)();ac.resume();loadVoice()}catch(e){}}
 
 // ---- world ----
@@ -235,16 +235,16 @@ requestAnimationFrame(frame);
 // ---- character picker ----
 function drawChars(){$('chars').replaceChildren(...CHARS.map(c=>{const b=document.createElement('button'),i=document.createElement('img'),t=document.createElement('span');
  b.setAttribute('aria-pressed',c===who);i.src=c.img;i.alt='';t.textContent=c.name;b.append(i,t);b.onclick=()=>pick(c);return b}))}
-function pick(c){who=c;hush();specialEnd=0;try{localStorage.ariyeChar=c.id}catch(e){}
+function pick(c){who=c;hush();longEnd=0;try{localStorage.ariyeChar=c.id}catch(e){}
  [...$('chars').children].forEach((b,i)=>b.setAttribute('aria-pressed',CHARS[i]===c));wake()}
 drawChars();
 
 // ---- update notice: VERSION must equal version.json; run ./bump.sh before every push ----
-const VERSION=1;let newer=0;
+const VERSION=2;let newer=0;
 async function checkUpdate(){try{const v=(await(await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json()).version;
  if(v>VERSION&&new URLSearchParams(location.search).get('v')!==String(v))newer=v}catch(e){}showUpdate()}
 function showUpdate(){$('upd').hidden=!newer||!(mode=='menu'||mode=='end')||dialog()}
 $('reload').onclick=()=>location.replace(location.pathname+'?v='+newer);
 setInterval(checkUpdate,3e5);setInterval(showUpdate,500);document.addEventListener('visibilitychange',()=>document.hidden||checkUpdate());checkUpdate();
 </script>
-<script type="module" src="online.js?v=1"></script></body></html>
+<script type="module" src="online.js?v=2"></script></body></html>
