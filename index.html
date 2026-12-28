@@ -90,8 +90,8 @@ const theme=f=>THEMES[Math.floor(Math.max(0,f)/50)%THEMES.length];
 let ac;
 function tone(f,f2,t,type='square',v=.06,d=0){if(muted||!ac)return;const o=ac.createOscillator(),a=ac.createGain(),n=ac.currentTime+d;o.type=type;o.frequency.setValueAtTime(f,n);o.frequency.exponentialRampToValueAtTime(f2,n+t);a.gain.setValueAtTime(v,n);a.gain.exponentialRampToValueAtTime(.0001,n+t);o.connect(a).connect(ac.destination);o.start(n);o.stop(n+t)}
 // ---- voice: a random recording on every jump, never the same twice in a row.
-// rec1..rec9.mp3 on ordinary jumps, voc1..voc7.mp3 on every SPECIAL_EVERY-th jump ----
-const RECS=9,VOCS=7,SPECIAL_EVERY=5,VOICE=[],SPECIAL=[];let jumpNo=0,recSrc,loaded=false;
+// rec1..rec14.mp3 on ordinary jumps, voc1..voc7.mp3 on every SPECIAL_EVERY-th jump ----
+const RECS=14,VOCS=7,SPECIAL_EVERY=5,VOICE=[],SPECIAL=[];let jumpNo=0,recSrc,loaded=false;
 async function loadVoice(){if(loaded)return;loaded=true;loadSfx();loadMusic();
  const get=(n,to)=>fetch(n+'.mp3').then(r=>r.arrayBuffer()).then(b=>ac.decodeAudioData(b,x=>to.push(x),()=>{})).catch(()=>{});
  for(let i=1;i<=RECS;i++)get('rec'+i,VOICE);for(let i=1;i<=VOCS;i++)get('voc'+i,SPECIAL);get('levelup',LEVEL)}
